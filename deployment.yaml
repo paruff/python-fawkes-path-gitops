@@ -94,8 +94,6 @@ spec:
       # this, pods land on any node including arm64 ones and crash with
       # "exec format error". Stopgap until the pipeline produces a real
       # multi-arch image (tracked as a follow-up); remove this once it does.
-      nodeSelector:
-        kubernetes.io/arch: amd64
       serviceAccountName: python-fawkes-path
       automountServiceAccountToken: true
       securityContext:
