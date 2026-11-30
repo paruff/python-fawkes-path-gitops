@@ -30,6 +30,7 @@ resources:
   - ingress.yaml
   - servicemonitor.yaml
 
-commonLabels:
-  app.kubernetes.io/part-of: fawkes
-  app.kubernetes.io/managed-by: argocd
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: fawkes
+      app.kubernetes.io/managed-by: argocd
