@@ -29,6 +29,7 @@ resources:
   - service.yaml
   - ingress.yaml
   - servicemonitor.yaml
+  - analysis-template.yaml
 
 labels:
   - pairs:
