@@ -71,6 +71,11 @@ spec:
         - analysis:
             templates:
               - templateName: python-fawkes-path-smoke-test
+            # ROLLBACK PROOF ONLY (fawkes #1805, criterion 2): a path that 404s makes the smoke
+            # test fail, so this canary must abort. Revert this PR right after the proof.
+            args:
+              - name: paths
+                value: "/does-not-exist"
         - pause:
             duration: 60s
         - setWeight: 100
@@ -91,7 +96,7 @@ spec:
         # AnalysisRun with the corrected prometheus-endpoint arg, instead of
         # retrying the stale AnalysisRun created before that fix landed
         # (fawkes#2066). Safe to remove/update on any future real change.
-        kubernetes.io/restartedAt: "2026-09-12T18:35:00Z"
+        kubernetes.io/restartedAt: "2026-12-08T23:00:00Z"
     spec:
       # ghcr.io/paruff/python-fawkes-path is currently built amd64-only (the
       # in-cluster Tekton golden-path pipeline's Kaniko build task doesn't
