@@ -1,0 +1,67 @@
+# Smoke test for the canary (fawkes #1805, criterion 2). A step in the Rollout runs it once the
+# canary takes traffic. The Job fails if / or /health does not answer 2xx, the AnalysisRun
+# fails on that first failure, and Argo Rollouts aborts the rollout: traffic returns to the
+# stable version and the canary is scaled down.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: python-fawkes-path-smoke-test
+  namespace: fawkes
+  labels:
+    app: python-fawkes-path
+    app.kubernetes.io/name: python-fawkes-path
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: fawkes
+    app.kubernetes.io/managed-by: argocd
+spec:
+  args:
+    - name: canary-url
+      value: http://python-fawkes-path-canary
+    - name: paths
+      value: "/ /health"
+  metrics:
+    - name: smoke-test
+      count: 1
+      failureLimit: 0
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 120
+            template:
+              metadata:
+                labels:
+                  app: python-fawkes-path-smoke-test
+                  app.kubernetes.io/part-of: fawkes
+              spec:
+                restartPolicy: Never
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 100
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: smoke-test
+                    image: docker.io/curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+                    command: [sh, -c]
+                    args:
+                      - |
+                        set -eu
+                        for p in {{args.paths}}; do
+                          code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-all-errors --max-time 5 "{{args.canary-url}}$p")
+                          echo "GET $p -> $code"
+                          case "$code" in 2??) ;; *) echo "smoke test failed on $p" >&2; exit 1 ;; esac
+                        done
+                    resources:
+                      requests:
+                        cpu: 10m
+                        memory: 16Mi
+                      limits:
+                        cpu: 100m
+                        memory: 64Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: [ALL]
