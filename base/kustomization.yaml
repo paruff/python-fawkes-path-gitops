@@ -30,6 +30,8 @@ resources:
   - ingress.yaml
   - servicemonitor.yaml
   - analysis-template.yaml
+  - service-canary.yaml
+  - smoke-test-template.yaml
 
 labels:
   - pairs:

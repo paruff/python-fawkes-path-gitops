@@ -63,8 +63,14 @@ spec:
             value: python-fawkes-path
           - name: namespace
             value: fawkes
+      # Rollouts points this Service at the canary pods; the smoke test calls it.
+      canaryService: python-fawkes-path-canary
       steps:
         - setWeight: 50
+        # A failed smoke test aborts the rollout (fawkes #1805, criterion 2).
+        - analysis:
+            templates:
+              - templateName: python-fawkes-path-smoke-test
         - pause:
             duration: 60s
         - setWeight: 100

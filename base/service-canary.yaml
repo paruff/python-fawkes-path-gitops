@@ -1,0 +1,23 @@
+# Argo Rollouts points this Service at the canary pods only (it adds the canary's
+# rollouts-pod-template-hash to the selector), so the smoke test reaches the new version.
+# Its own app label keeps the ServiceMonitor from scraping each pod twice.
+apiVersion: v1
+kind: Service
+metadata:
+  name: python-fawkes-path-canary
+  namespace: fawkes
+  labels:
+    app: python-fawkes-path-canary
+    app.kubernetes.io/name: python-fawkes-path
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: fawkes
+    app.kubernetes.io/managed-by: argocd
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app: python-fawkes-path
