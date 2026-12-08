@@ -1,0 +1,102 @@
+# Chaos during the canary, dev only (fawkes #1942, #1805 criterion 3). Runs after the smoke test:
+# adds 300ms latency to the canary pods for 60s, then checks that
+#   1. the latency took effect (the canary answers more slowly), so the experiment is real, and
+#   2. the canary still answers 2xx while degraded.
+# Either failing aborts the rollout. The NetworkChaos is deleted when the Job ends.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: python-fawkes-path-canary-chaos
+  namespace: fawkes
+  labels:
+    app: python-fawkes-path
+    app.kubernetes.io/component: resilience
+spec:
+  args:
+    - name: canary-hash
+    - name: canary-url
+      value: http://python-fawkes-path-canary
+    - name: latency-ms
+      value: "300"
+  metrics:
+    - name: canary-under-latency
+      count: 1
+      failureLimit: 0
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 180
+            template:
+              metadata:
+                labels:
+                  app: python-fawkes-path-canary-chaos
+                  app.kubernetes.io/component: resilience
+              spec:
+                restartPolicy: Never
+                serviceAccountName: python-fawkes-path-canary-chaos
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 65534
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: chaos
+                    image: docker.io/alpine/k8s:1.37.1@sha256:712dc5385d1c1a3f83b747fa9e40f64d433a97f72ff42f9755ff7dd1f62846e4
+                    env:
+                      - name: HOME
+                        value: /tmp
+                    command: [sh, -c]
+                    args:
+                      - |
+                        set -eu
+                        NAME=python-fawkes-path-canary-delay
+                        url="{{args.canary-url}}/health"
+                        ms() { curl -s -o /dev/null -w '%{time_total}' --max-time 10 "$url" | awk '{printf "%d", $1 * 1000}'; }
+                        cleanup() { kubectl delete networkchaos "$NAME" --ignore-not-found --wait=false; }
+                        trap cleanup EXIT
+                        cleanup
+                        before=$(ms)
+                        kubectl create -f - <<MANIFEST
+                        apiVersion: chaos-mesh.org/v1alpha1
+                        kind: NetworkChaos
+                        metadata:
+                          name: $NAME
+                          labels:
+                            app: python-fawkes-path
+                            app.kubernetes.io/component: resilience
+                        spec:
+                          action: delay
+                          mode: all
+                          selector:
+                            labelSelectors:
+                              app: python-fawkes-path
+                              rollouts-pod-template-hash: "{{args.canary-hash}}"
+                          delay:
+                            latency: "{{args.latency-ms}}ms"
+                          duration: 60s
+                        MANIFEST
+                        sleep 15
+                        code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-all-errors --max-time 10 "$url")
+                        during=$(ms)
+                        echo "canary /health: ${before}ms before, ${during}ms with {{args.latency-ms}}ms injected, HTTP $code"
+                        [ "$during" -ge $(( before + {{args.latency-ms}} / 2 )) ] || { echo "latency was not injected: the experiment had no effect" >&2; exit 1; }
+                        case "$code" in 2??) ;; *) echo "canary failed under latency (HTTP $code)" >&2; exit 1 ;; esac
+                    resources:
+                      requests:
+                        cpu: 10m
+                        memory: 32Mi
+                      limits:
+                        cpu: 200m
+                        memory: 128Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: [ALL]
+                    volumeMounts:
+                      - name: tmp
+                        mountPath: /tmp
+                volumes:
+                  - name: tmp
+                    emptyDir: {}
