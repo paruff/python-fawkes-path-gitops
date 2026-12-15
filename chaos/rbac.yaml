@@ -1,0 +1,41 @@
+# The canary chaos Job (fawkes #1942) may create and delete NetworkChaos in this namespace and
+# nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: python-fawkes-path-canary-chaos
+  namespace: fawkes
+  labels:
+    app: python-fawkes-path
+    app.kubernetes.io/component: resilience
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: python-fawkes-path-canary-chaos
+  namespace: fawkes
+  labels:
+    app: python-fawkes-path
+    app.kubernetes.io/component: resilience
+rules:
+  - apiGroups: [chaos-mesh.org]
+    resources: [networkchaos]
+    verbs: [get, create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: python-fawkes-path-canary-chaos
+  namespace: fawkes
+  labels:
+    app: python-fawkes-path
+    app.kubernetes.io/component: resilience
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: python-fawkes-path-canary-chaos
+subjects:
+  - kind: ServiceAccount
+    name: python-fawkes-path-canary-chaos
+    namespace: fawkes

@@ -1,6 +1,26 @@
-# Root = the current single environment (namespace fawkes). Environments live in overlays/<env>.
+# Root = the current single environment (namespace fawkes, dev). Environments live in overlays/<env>.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
   - base
+  # Dev only: chaos during the canary (fawkes #1942). Never in overlays/beta or overlays/prod.
+  - chaos/rbac.yaml
+  - chaos/canary-chaos-template.yaml
+
+patches:
+  # After the smoke test (step 1), inject latency into the canary pods (fawkes #1942).
+  - target:
+      kind: Rollout
+      name: python-fawkes-path
+    patch: |-
+      - op: add
+        path: /spec/strategy/canary/steps/2
+        value:
+          analysis:
+            templates:
+              - templateName: python-fawkes-path-canary-chaos
+            args:
+              - name: canary-hash
+                valueFrom:
+                  podTemplateHashValue: Latest
