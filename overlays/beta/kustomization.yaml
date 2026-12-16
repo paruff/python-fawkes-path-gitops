@@ -26,3 +26,19 @@ patches:
       - op: replace
         path: /spec/rules/0/host
         value: python-fawkes-path-beta.fawkes.local
+  # ROLLBACK PROBE (fawkes#1805, plan fawkes#3170): a path the app answers with 404, so the canary smoke test fails
+  # and the Rollout aborts. The annotation bump makes a new revision. REVERT THIS COMMIT after the evidence is taken.
+  - target:
+      kind: AnalysisTemplate
+      name: python-fawkes-path-smoke-test
+    patch: |-
+      - op: replace
+        path: /spec/args/1/value
+        value: "/ /health /__rollback_probe__"
+  - target:
+      kind: Rollout
+      name: python-fawkes-path
+    patch: |-
+      - op: add
+        path: /spec/template/metadata/annotations/rollback-probe
+        value: "2026-12-16"
