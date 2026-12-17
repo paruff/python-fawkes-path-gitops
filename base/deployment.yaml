@@ -104,11 +104,14 @@ spec:
         kubernetes.io/arch: amd64
       serviceAccountName: python-fawkes-path
       automountServiceAccountToken: true
+      # A Buildpacks image (paruff/fawkes#3220) runs as the builder's CNB user
+      # and group, 1001, which own the app and its Python under /workspace and
+      # /layers. Run as that user so the app can always read its own files.
       securityContext:
         runAsNonRoot: true
-        runAsUser: 65534
-        runAsGroup: 65534
-        fsGroup: 65534
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
       containers:
         - name: python-fawkes-path
           image: ghcr.io/paruff/python-fawkes-path:7fc065e
