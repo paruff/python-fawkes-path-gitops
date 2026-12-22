@@ -26,3 +26,9 @@ patches:
       - op: replace
         path: /spec/rules/0/host
         value: python-fawkes-path-prod.fawkes.local
+
+# Production pins its own image so a staging bump (base/) never reaches it (paruff/fawkes#3053).
+# Only an approved PR on this file changes what production runs.
+images:
+  - name: ghcr.io/paruff/python-fawkes-path
+    newTag: "95e798d"
