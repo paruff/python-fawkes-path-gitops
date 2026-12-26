@@ -31,4 +31,4 @@ patches:
 # Only an approved PR on this file changes what production runs.
 images:
   - name: ghcr.io/paruff/python-fawkes-path
-    newTag: "21bf891"
+    newTag: "509f015"
